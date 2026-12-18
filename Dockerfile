@@ -1,5 +1,5 @@
 ## Multi-stage build for Reflex app on Azure App Service (Linux Container)
-# Base builder image
+# Base builder image with Node/Bun for frontend compilation
 FROM python:3.13-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -10,14 +10,27 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps
-RUN apt-get update && apt-get install -y build-essential curl && rm -rf /var/lib/apt/lists/*
+# System deps: build-essential for Python packages, curl for Bun install,
+# unzip for any archive extraction, Node.js via Bun
+RUN apt-get update && apt-get install -y build-essential curl unzip && rm -rf /var/lib/apt/lists/*
+
+# Install Bun (includes Node.js)
+RUN curl -fsSL https://bun.sh/install | bash
+ENV PATH="/root/.bun/bin:${PATH}"
 
 # Copy only dependency manifests first (better layer caching)
 COPY requirements.txt ./
 RUN pip install --upgrade pip && pip install -r requirements.txt --prefix /install
 
-# Runtime image
+# Copy application source for compilation
+COPY rxconfig.py ./
+COPY sample_reflex ./sample_reflex
+COPY assets ./assets
+
+# Compile frontend (generates .web/ with production build)
+RUN python -m reflex compile
+
+# Runtime image - minimal Python only, no Node/Bun needed
 FROM python:3.13-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
@@ -29,6 +42,9 @@ COPY --from=builder /install /usr/local
 COPY rxconfig.py README.md ./
 COPY sample_reflex ./sample_reflex
 COPY assets ./assets
+
+# Copy prebuilt frontend from builder
+COPY --from=builder /app/.web ./.web
 
 # Expose the default Reflex port (can override with PORT env in Azure)
 EXPOSE 3000
