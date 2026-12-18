@@ -39,9 +39,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   s.settimeout(2); \
   (s.connect(('127.0.0.1',3000)) and sys.exit(0)) if True else sys.exit(1)" || exit 1
 
-# Azure App Service looks for a listening process; start Reflex in production mode.
-# Use environment variable REFLEX_ENV=prod to disable dev features.
-ENV REFLEX_ENV=prod
-
-# Startup command; override in App Service Configuration if needed.
-CMD ["python", "-m", "reflex", "run", "--env", "prod"]
+# Azure App Service sets PORT env var; default to 3000 for local/prod.
+# Use --single-port to run frontend+backend on the same port (required for Azure).
+CMD python -m reflex run --env prod --single-port ${PORT:-3000}
