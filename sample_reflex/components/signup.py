@@ -16,10 +16,20 @@ def signup_form(on_submit, loading, result_signal) -> rx.Component:
             "Password: At least 8 characters for security.",
         ],
     )
-    return form_stack(
-        desc,
-        rx.input(placeholder="Email", type="email"),
-        rx.input(placeholder="Password", type="password"),
-        submit_button("Create Account", on_submit, loading),
-        rx.text(result_signal),
+    return rx.form(
+        form_stack(
+            desc,
+            rx.input(placeholder="Email", type="email", name="signup_email", required=True),
+            rx.input(
+                placeholder="Password",
+                type="password",
+                name="signup_password",
+                required=True,
+                min_length=8,
+            ),
+            submit_button("Create Account", on_submit, loading),
+            rx.text(result_signal),
+        ),
+        on_submit=on_submit,
+        reset_on_submit=False,
     )

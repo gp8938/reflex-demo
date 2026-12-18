@@ -29,13 +29,39 @@ class State(rx.State):
     submitting_feedback: bool = False
     submitting_signup: bool = False
 
-    @rx.event
-    async def submit_contact(self):
-        """Simulate submitting the contact form with staged progress updates.
+    # Form field values (bound to inputs via name attribute in rx.form)
+    contact_name: str = ""
+    contact_email: str = ""
+    contact_message: str = ""
+    feedback_rating: int = 5
+    feedback_comments: str = ""
+    signup_email: str = ""
+    signup_password: str = ""
 
-        Uses yields between updates so the UI can re-render while awaiting.
-        """
+    @rx.event
+    async def submit_contact(self, form_data: dict):
+        """Submit the contact form with validation."""
         if self.submitting_contact:
+            return
+
+        # Validate required fields
+        name = form_data.get("contact_name", "").strip()
+        email = form_data.get("contact_email", "").strip()
+        message = form_data.get("contact_message", "").strip()
+
+        errors = []
+        if not name:
+            errors.append("Name is required")
+        if not email:
+            errors.append("Email is required")
+        elif "@" not in email:
+            errors.append("Invalid email format")
+        if not message:
+            errors.append("Message is required")
+
+        if errors:
+            self.contact_result = "Validation error: " + "; ".join(errors)
+            self.last_result = self.contact_result
             return
 
         self.submitting_contact = True
@@ -56,8 +82,12 @@ class State(rx.State):
             yield
 
             await asyncio.sleep(0.4)
-            self.contact_result = "Contact form submitted."
+            self.contact_result = f"Contact form submitted. Thank you, {name}!"
             self.last_result = self.contact_result
+            # Clear form on success
+            self.contact_name = ""
+            self.contact_email = ""
+            self.contact_message = ""
         except TimeoutError:
             self.contact_result = "Request timed out. Please retry."
             self.last_result = self.contact_result
@@ -70,9 +100,24 @@ class State(rx.State):
             yield
 
     @rx.event
-    async def submit_feedback(self):
-        """Simulate submitting the feedback form with staged progress updates."""
+    async def submit_feedback(self, form_data: dict):
+        """Submit the feedback form with validation."""
         if self.submitting_feedback:
+            return
+
+        # Validate
+        rating = form_data.get("feedback_rating")
+        _ = form_data.get("feedback_comments", "").strip()
+
+        errors = []
+        if rating is None:
+            errors.append("Rating is required")
+        elif not (1 <= int(rating) <= 10):
+            errors.append("Rating must be between 1 and 10")
+
+        if errors:
+            self.feedback_result = "Validation error: " + "; ".join(errors)
+            self.last_result = self.feedback_result
             return
 
         self.submitting_feedback = True
@@ -90,8 +135,11 @@ class State(rx.State):
             yield
 
             await asyncio.sleep(0.4)
-            self.feedback_result = "Feedback received. Thank you!"
+            self.feedback_result = f"Feedback received (rating: {rating}). Thank you!"
             self.last_result = self.feedback_result
+            # Clear form on success
+            self.feedback_rating = 5
+            self.feedback_comments = ""
         except TimeoutError:
             self.feedback_result = "Request timed out. Please retry."
             self.last_result = self.feedback_result
@@ -103,9 +151,28 @@ class State(rx.State):
             yield
 
     @rx.event
-    async def submit_signup(self):
-        """Simulate submitting the signup form with staged progress updates."""
+    async def submit_signup(self, form_data: dict):
+        """Submit the signup form with validation."""
         if self.submitting_signup:
+            return
+
+        # Validate
+        email = form_data.get("signup_email", "").strip()
+        password = form_data.get("signup_password", "")
+
+        errors = []
+        if not email:
+            errors.append("Email is required")
+        elif "@" not in email:
+            errors.append("Invalid email format")
+        if not password:
+            errors.append("Password is required")
+        elif len(password) < 8:
+            errors.append("Password must be at least 8 characters")
+
+        if errors:
+            self.signup_result = "Validation error: " + "; ".join(errors)
+            self.last_result = self.signup_result
             return
 
         self.submitting_signup = True
@@ -123,8 +190,11 @@ class State(rx.State):
             yield
 
             await asyncio.sleep(0.4)
-            self.signup_result = "Account created successfully."
+            self.signup_result = f"Account created successfully for {email}."
             self.last_result = self.signup_result
+            # Clear form on success
+            self.signup_email = ""
+            self.signup_password = ""
         except TimeoutError:
             self.signup_result = "Request timed out. Please retry."
             self.last_result = self.signup_result
@@ -196,7 +266,11 @@ def home_panel() -> rx.Component:
 
 def contact_form() -> rx.Component:
     """Render the Contact form UI and status message (componentized)."""
-    return contact_component(State.submit_contact, State.submitting_contact, State.contact_result)
+    return contact_component(
+        State.submit_contact,
+        State.submitting_contact,
+        State.contact_result,
+    )
 
 
 def feedback_form() -> rx.Component:
@@ -210,7 +284,11 @@ def feedback_form() -> rx.Component:
 
 def signup_form() -> rx.Component:
     """Render the Sign Up form UI and status message (componentized)."""
-    return signup_component(State.submit_signup, State.submitting_signup, State.signup_result)
+    return signup_component(
+        State.submit_signup,
+        State.submitting_signup,
+        State.signup_result,
+    )
 
 
 def data_view() -> rx.Component:
@@ -232,7 +310,6 @@ def data_view() -> rx.Component:
             search=True,
             sort=True,
             resizable=False,
-
         )
     )
 
@@ -246,11 +323,9 @@ def data_view() -> rx.Component:
     )
 
 
- 
-
-
 def sidebar() -> rx.Component:
     """Sidebar menu to switch right-panel content."""
+
     def nav_button(label: str, view: str, handler) -> rx.Component:
         """Navigation button with active-state styling and click handler."""
         return rx.button(

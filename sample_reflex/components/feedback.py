@@ -16,10 +16,14 @@ def feedback_form(on_submit, loading, result_signal) -> rx.Component:
             "Comments: Optional details to help us improve.",
         ],
     )
-    return form_stack(
-        desc,
-        rx.slider(default_value=5, min=1, max=10, step=1),
-        rx.text_area(placeholder="Comments"),
-        submit_button("Send Feedback", on_submit, loading),
-        rx.text(result_signal),
+    return rx.form(
+        form_stack(
+            desc,
+            rx.slider(default_value=5, min=1, max=10, step=1, name="feedback_rating"),
+            rx.text_area(placeholder="Comments", name="feedback_comments"),
+            submit_button("Send Feedback", on_submit, loading),
+            rx.text(result_signal),
+        ),
+        on_submit=on_submit,
+        reset_on_submit=False,
     )
