@@ -1,13 +1,16 @@
 """Welcome to Reflex! This file outlines the steps to create a basic app."""
 
-import reflex as rx
 import asyncio
+
+import reflex as rx
+
 from rxconfig import config
 from sample_reflex import data  # central data access
 from sample_reflex.components.contact import contact_form as contact_component
 from sample_reflex.components.feedback import feedback_form as feedback_component
 from sample_reflex.components.signup import signup_form as signup_component
 from sample_reflex.navigation import NAV_ITEMS
+
 
 class State(rx.State):
     """Reactive application state.
@@ -55,7 +58,7 @@ class State(rx.State):
             await asyncio.sleep(0.4)
             self.contact_result = "Contact form submitted."
             self.last_result = self.contact_result
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.contact_result = "Request timed out. Please retry."
             self.last_result = self.contact_result
         except Exception as e:  # noqa: BLE001 - broad for user feedback in demo
@@ -89,7 +92,7 @@ class State(rx.State):
             await asyncio.sleep(0.4)
             self.feedback_result = "Feedback received. Thank you!"
             self.last_result = self.feedback_result
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.feedback_result = "Request timed out. Please retry."
             self.last_result = self.feedback_result
         except Exception as e:  # noqa: BLE001
@@ -122,7 +125,7 @@ class State(rx.State):
             await asyncio.sleep(0.4)
             self.signup_result = "Account created successfully."
             self.last_result = self.signup_result
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.signup_result = "Request timed out. Please retry."
             self.last_result = self.signup_result
         except Exception as e:  # noqa: BLE001
@@ -198,7 +201,11 @@ def contact_form() -> rx.Component:
 
 def feedback_form() -> rx.Component:
     """Render the Feedback form UI and status message (componentized)."""
-    return feedback_component(State.submit_feedback, State.submitting_feedback, State.feedback_result)
+    return feedback_component(
+        State.submit_feedback,
+        State.submitting_feedback,
+        State.feedback_result,
+    )
 
 
 def signup_form() -> rx.Component:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import reflex as rx
 
+
 def form_header(title: str, bullets: list[str]) -> rx.Component:
     """Standard header with title, bullet list and a divider."""
     return rx.box(
