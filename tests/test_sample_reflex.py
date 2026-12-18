@@ -27,6 +27,13 @@ def test_state_has_expected_fields_and_defaults():
         "submitting_contact",
         "submitting_feedback",
         "submitting_signup",
+        "contact_name",
+        "contact_email",
+        "contact_message",
+        "feedback_rating",
+        "feedback_comments",
+        "signup_email",
+        "signup_password",
     }
     assert expected.issubset(fields)
 
@@ -40,6 +47,13 @@ def test_state_has_expected_fields_and_defaults():
     assert get_fields["submitting_contact"].default is False
     assert get_fields["submitting_feedback"].default is False
     assert get_fields["submitting_signup"].default is False
+    assert get_fields["contact_name"].default == ""
+    assert get_fields["contact_email"].default == ""
+    assert get_fields["contact_message"].default == ""
+    assert get_fields["feedback_rating"].default == 5
+    assert get_fields["feedback_comments"].default == ""
+    assert get_fields["signup_email"].default == ""
+    assert get_fields["signup_password"].default == ""
 
 
 def _make_state():
@@ -53,6 +67,13 @@ def _make_state():
         submitting_contact=False,
         submitting_feedback=False,
         submitting_signup=False,
+        contact_name="",
+        contact_email="",
+        contact_message="",
+        feedback_rating=5,
+        feedback_comments="",
+        signup_email="",
+        signup_password="",
     )
 
 
@@ -81,7 +102,7 @@ async def _fast_wait_for(awaitable, timeout=None):
     return await awaitable
 
 
-def _run_async_handler(state, name: str):
+def _run_async_handler(state, name: str, form_data: dict = None):
     handler = _get_handler_fn(name)
     # Patch sleeps to keep tests fast and deterministic.
     original_sleep = asyncio.sleep
@@ -89,7 +110,10 @@ def _run_async_handler(state, name: str):
     asyncio.sleep = _fast_sleep  # type: ignore[assignment]
     asyncio.wait_for = _fast_wait_for  # type: ignore[assignment]
     try:
-        asyncio.run(_consume(handler(state)))
+        if form_data is not None:
+            asyncio.run(_consume(handler(state, form_data)))
+        else:
+            asyncio.run(_consume(handler(state)))
     finally:
         asyncio.sleep = original_sleep  # type: ignore[assignment]
         asyncio.wait_for = original_wait_for  # type: ignore[assignment]
@@ -97,26 +121,97 @@ def _run_async_handler(state, name: str):
 
 def test_submit_contact_sets_result_message():
     state = _make_state()
-    _run_async_handler(state, "submit_contact")
-    assert state.contact_result == "Contact form submitted."
-    assert state.last_result == "Contact form submitted."
+    form_data = {
+        "contact_name": "John Doe",
+        "contact_email": "john@example.com",
+        "contact_message": "Hello, this is a test message.",
+    }
+    _run_async_handler(state, "submit_contact", form_data)
+    assert state.contact_result == "Contact form submitted. Thank you, John Doe!"
+    assert state.last_result == "Contact form submitted. Thank you, John Doe!"
     assert state.submitting_contact is False
+    # Form should be cleared on success
+    assert state.contact_name == ""
+    assert state.contact_email == ""
+    assert state.contact_message == ""
+
+
+def test_submit_contact_validation_errors():
+    state = _make_state()
+    # Missing required fields
+    form_data = {"contact_name": "", "contact_email": "", "contact_message": ""}
+    _run_async_handler(state, "submit_contact", form_data)
+    assert "Validation error" in state.contact_result
+    assert "Name is required" in state.contact_result
+    assert "Email is required" in state.contact_result
+    assert "Message is required" in state.contact_result
+    assert state.submitting_contact is False
+
+    # Invalid email
+    state = _make_state()
+    form_data = {"contact_name": "John", "contact_email": "invalid", "contact_message": "Test"}
+    _run_async_handler(state, "submit_contact", form_data)
+    assert "Validation error" in state.contact_result
+    assert "Invalid email format" in state.contact_result
 
 
 def test_submit_feedback_sets_result_message():
     state = _make_state()
-    _run_async_handler(state, "submit_feedback")
-    assert state.feedback_result == "Feedback received. Thank you!"
-    assert state.last_result == "Feedback received. Thank you!"
+    form_data = {"feedback_rating": "8", "feedback_comments": "Great service!"}
+    _run_async_handler(state, "submit_feedback", form_data)
+    assert state.feedback_result == "Feedback received (rating: 8). Thank you!"
+    assert state.last_result == "Feedback received (rating: 8). Thank you!"
+    assert state.submitting_feedback is False
+    # Form should be cleared on success
+    assert state.feedback_rating == 5
+    assert state.feedback_comments == ""
+
+
+def test_submit_feedback_validation_errors():
+    state = _make_state()
+    # Rating out of range
+    form_data = {"feedback_rating": "15", "feedback_comments": ""}
+    _run_async_handler(state, "submit_feedback", form_data)
+    assert "Validation error" in state.feedback_result
+    assert "Rating must be between 1 and 10" in state.feedback_result
     assert state.submitting_feedback is False
 
 
 def test_submit_signup_sets_result_message():
     state = _make_state()
-    _run_async_handler(state, "submit_signup")
-    assert state.signup_result == "Account created successfully."
-    assert state.last_result == "Account created successfully."
+    form_data = {"signup_email": "newuser@example.com", "signup_password": "securepass123"}
+    _run_async_handler(state, "submit_signup", form_data)
+    assert state.signup_result == "Account created successfully for newuser@example.com."
+    assert state.last_result == "Account created successfully for newuser@example.com."
     assert state.submitting_signup is False
+    # Form should be cleared on success
+    assert state.signup_email == ""
+    assert state.signup_password == ""
+
+
+def test_submit_signup_validation_errors():
+    state = _make_state()
+    # Missing required fields
+    form_data = {"signup_email": "", "signup_password": ""}
+    _run_async_handler(state, "submit_signup", form_data)
+    assert "Validation error" in state.signup_result
+    assert "Email is required" in state.signup_result
+    assert "Password is required" in state.signup_result
+    assert state.submitting_signup is False
+
+    # Invalid email
+    state = _make_state()
+    form_data = {"signup_email": "invalid", "signup_password": "securepass123"}
+    _run_async_handler(state, "submit_signup", form_data)
+    assert "Validation error" in state.signup_result
+    assert "Invalid email format" in state.signup_result
+
+    # Password too short
+    state = _make_state()
+    form_data = {"signup_email": "user@example.com", "signup_password": "short"}
+    _run_async_handler(state, "submit_signup", form_data)
+    assert "Validation error" in state.signup_result
+    assert "Password must be at least 8 characters" in state.signup_result
 
 
 def test_view_switch_handlers():

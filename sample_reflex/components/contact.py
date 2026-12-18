@@ -11,7 +11,7 @@ def contact_form(on_submit, loading, result_signal) -> rx.Component:
     """Build the Contact form using reusable helpers.
 
     Args:
-        on_submit: Event handler to trigger on submit.
+        on_submit: Event handler to trigger on submit (receives form_data dict).
         loading: Reactive bool indicating submitting state.
         result_signal: Reactive string to display status/result.
     """
@@ -23,11 +23,15 @@ def contact_form(on_submit, loading, result_signal) -> rx.Component:
             "Message: Your question or request.",
         ],
     )
-    return form_stack(
-        desc,
-        rx.input(placeholder="Name"),
-        rx.input(placeholder="Email", type="email"),
-        rx.text_area(placeholder="Message"),
-        submit_button("Submit", on_submit, loading),
-        rx.text(result_signal),
+    return rx.form(
+        form_stack(
+            desc,
+            rx.input(placeholder="Name", name="contact_name", required=True),
+            rx.input(placeholder="Email", type="email", name="contact_email", required=True),
+            rx.text_area(placeholder="Message", name="contact_message", required=True),
+            submit_button("Submit", on_submit, loading),
+            rx.text(result_signal),
+        ),
+        on_submit=on_submit,
+        reset_on_submit=False,
     )
